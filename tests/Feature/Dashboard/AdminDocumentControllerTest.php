@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\AcademicDocument;
+use App\Models\Admin;
 use App\Models\AuditLog;
 use App\Models\DocumentCategory;
-use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DocumentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
@@ -22,7 +24,7 @@ class AdminDocumentControllerTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
     }
@@ -72,5 +74,20 @@ class AdminDocumentControllerTest extends TestCase
         $response->assertServerError();
         $this->assertDatabaseMissing('academic_documents', ['title' => 'وثيقة غير محفوظة']);
         $this->assertSame([], Storage::disk('local')->allFiles('school-documents'));
+    }
+
+    public function test_seeded_document_can_be_downloaded_from_private_storage(): void
+    {
+        Storage::fake('local');
+        $this->seed(DocumentSeeder::class);
+        $document = AcademicDocument::where('title', 'لائحة السلوك والانضباط المدرسي 2026-2027')->firstOrFail();
+
+        $this->get(route('dashboard.documents.download', $document))
+            ->assertDownload();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'academic_document_downloaded',
+            'model_id' => $document->id,
+        ]);
     }
 }

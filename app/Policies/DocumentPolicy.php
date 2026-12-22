@@ -79,7 +79,7 @@ class DocumentPolicy
      */
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isTeacher();
+        return ($user->isAdmin() || $user->isTeacher()) && $user->can('documents.upload');
     }
 
     /**

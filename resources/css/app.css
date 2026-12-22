@@ -1,9 +1,39 @@
 @import 'tailwindcss';
 
+@source '../views/**/*.blade.php';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Cairo', 'Tajawal', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --color-noon-50: #faf6f1;
+    --color-noon-100: #f2e8dc;
+    --color-noon-200: #e4d1bb;
+    --color-noon-300: #c4a882;
+    --color-noon-400: #a77d58;
+    --color-noon-500: #8b5e3c;
+    --color-noon-600: #794d32;
+    --color-noon-700: #65402a;
+    --color-noon-800: #503321;
+    --color-noon-900: #392619;
+    --color-school-50: #faf6f1;
+    --color-school-100: #f2e8dc;
+    --color-school-500: #8b5e3c;
+    --color-school-600: #794d32;
+    --color-school-700: #65402a;
+    --color-school-800: #503321;
+    --color-school-900: #392619;
+}
+
+body.auth-layout {
+    font-family: 'Cairo', 'Tajawal', sans-serif;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-width: 320px;
 }

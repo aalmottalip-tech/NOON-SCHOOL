@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,11 @@ class PasswordResetController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $status = Password::sendResetLink(
+        $broker = Admin::query()->where('email', $request->input('email'))->exists()
+            ? 'admins'
+            : 'users';
+
+        $status = Password::broker($broker)->sendResetLink(
             $request->only('email')
         );
 
@@ -66,7 +71,11 @@ class PasswordResetController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $status = Password::reset(
+        $broker = Admin::query()->where('email', $request->input('email'))->exists()
+            ? 'admins'
+            : 'users';
+
+        $status = Password::broker($broker)->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user) use ($request) {
                 $user->forceFill([

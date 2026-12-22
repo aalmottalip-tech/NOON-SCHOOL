@@ -32,7 +32,10 @@ class AdminAttendanceController extends Controller
         if ($user->isTeacher()) {
             $employeeId = $user->employeeProfile?->id;
             abort_unless($employeeId, 403);
-            $sectionQuery->whereHas('subjects', fn (Builder $query) => $query->wherePivot('hr_employee_id', $employeeId));
+            $sectionQuery->whereHas(
+                'subjects',
+                fn (Builder $query) => $query->where('academic_section_subject.hr_employee_id', $employeeId)
+            );
         }
 
         $sections = $sectionQuery->get();
@@ -130,7 +133,7 @@ class AdminAttendanceController extends Controller
                         'academic_section_id' => $section->id,
                         'status' => $record['status'],
                         'notes' => $record['notes'] ?? null,
-                        'recorded_by' => $request->user()->id,
+                        'recorded_by' => $request->user()->getSchoolActorId(),
                     ]
                 );
             }
@@ -185,7 +188,7 @@ class AdminAttendanceController extends Controller
             AuditLog::log('hr_attendance_recorded', null, null, [
                 'date' => $validated['date'],
                 'records_count' => count($validated['attendance']),
-                'recorded_by' => $request->user()->id,
+                'recorded_by' => $request->user()->getSchoolActorId(),
             ]);
         });
 

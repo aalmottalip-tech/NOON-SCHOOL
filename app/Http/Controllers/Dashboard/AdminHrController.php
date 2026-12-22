@@ -10,6 +10,7 @@ use App\Models\HrDepartment;
 use App\Models\HrEmployee;
 use App\Models\HrPayroll;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,13 +21,18 @@ use Illuminate\View\View;
 
 class AdminHrController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('dashboard.admin.hr.index', [
             'employees' => HrEmployee::query()->with(['department', 'user'])->orderBy('first_name')->get(),
             'departments' => HrDepartment::query()->where('is_active', true)->orderBy('name')->get(),
-            'availableUsers' => User::query()->whereIn('role', ['teacher', 'admin'])->orderBy('name')->get(),
-            'payrolls' => HrPayroll::query()->with('employee')->latest('year')->latest('month')->paginate(20),
+            'availableUsers' => User::query()->where(function (Builder $query): void {
+                $query->whereHas('roles', fn (Builder $roles) => $roles->where('roles.name', 'Teacher')->where('roles.guard_name', 'web'))
+                    ->orWhere('role', 'legacy_admin');
+            })->orderBy('name')->get(),
+            'payrolls' => $request->user()->can('hr.payroll.view')
+                ? HrPayroll::query()->with('employee')->latest('year')->latest('month')->paginate(20)
+                : collect(),
         ]);
     }
 
@@ -46,7 +52,7 @@ class AdminHrController extends Controller
             'status' => ['required', Rule::in(['active', 'on_leave', 'terminated', 'suspended'])],
         ]);
 
-        if ($validated['user_id'] && ! User::whereIn('role', ['teacher', 'admin'])->whereKey($validated['user_id'])->exists()) {
+        if ($validated['user_id'] && ! $this->isLinkableStaff((int) $validated['user_id'])) {
             return back()->withErrors(['user_id' => 'يمكن ربط ملف الموظف بحساب معلم أو مدير فقط.'])->withInput();
         }
 
@@ -66,13 +72,18 @@ class AdminHrController extends Controller
             'position' => ['required', 'string', 'max:100'],
             'department_id' => ['nullable', 'exists:hr_departments,id'],
             'hire_date' => ['required', 'date'],
-            'base_salary' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'base_salary' => [
+                $request->user()->can('hr.payroll.manage') ? 'required' : 'prohibited',
+                'numeric',
+                'min:0',
+                'max:10000000',
+            ],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:2000'],
             'status' => ['required', Rule::in(['active', 'on_leave', 'terminated', 'suspended'])],
         ]);
 
-        if ($validated['user_id'] && ! User::whereIn('role', ['teacher', 'admin'])->whereKey($validated['user_id'])->exists()) {
+        if ($validated['user_id'] && ! $this->isLinkableStaff((int) $validated['user_id'])) {
             return back()->withErrors(['user_id' => 'يمكن ربط ملف الموظف بحساب معلم أو مدير فقط.'])->withInput();
         }
 
@@ -124,7 +135,7 @@ class AdminHrController extends Controller
             'amount' => $validated['amount'],
             'reason' => $validated['reason'],
             'date' => $validated['date'],
-            'created_by' => $request->user()->id,
+            'created_by' => $request->user()->getSchoolActorId(),
         ];
 
         $adjustment = $validated['type'] === 'bonus'
@@ -160,7 +171,7 @@ class AdminHrController extends Controller
                 'year' => $validated['year'],
                 ...$totals,
                 'status' => 'draft',
-                'processed_by' => $request->user()->id,
+                'processed_by' => $request->user()->getSchoolActorId(),
             ]);
 
             $employee->bonuses()
@@ -207,12 +218,23 @@ class AdminHrController extends Controller
             $oldStatus = $lockedPayroll->status;
             $lockedPayroll->update([
                 'status' => $nextStatus,
-                'processed_by' => $request->user()->id,
+                'processed_by' => $request->user()->getSchoolActorId(),
                 'paid_at' => $nextStatus === 'paid' ? now() : null,
             ]);
             AuditLog::log('hr_payroll_'.$nextStatus, $lockedPayroll, ['status' => $oldStatus], ['status' => $nextStatus]);
         });
 
         return back()->with('success', $validated['status'] === 'paid' ? 'تم تسجيل صرف المسير.' : 'تم اعتماد المسير.');
+    }
+
+    private function isLinkableStaff(int $userId): bool
+    {
+        return User::query()
+            ->whereKey($userId)
+            ->where(function (Builder $query): void {
+                $query->whereHas('roles', fn (Builder $roles) => $roles->where('roles.name', 'Teacher')->where('roles.guard_name', 'web'))
+                    ->orWhere('role', 'legacy_admin');
+            })
+            ->exists();
     }
 }

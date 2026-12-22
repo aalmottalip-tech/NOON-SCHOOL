@@ -81,8 +81,10 @@ class AuditLog extends Model
      */
     public static function log(string $action, ?Model $model = null, ?array $oldValues = null, ?array $newValues = null): self
     {
+        $actor = auth()->user();
+
         return self::create([
-            'user_id' => auth()->id(),
+            'user_id' => $actor instanceof User ? $actor->getSchoolActorId() : null,
             'action' => $action,
             'model_type' => $model ? get_class($model) : null,
             'model_id' => $model?->getKey(),

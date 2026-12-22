@@ -4,7 +4,7 @@
 @section('page-title', 'سجلات الحضور والغياب')
 
 @section('content')
-<form method="GET" action="{{ route('dashboard.admin.attendance.index') }}" class="bg-white rounded-2xl border border-gray-100 p-4 mb-5 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3">
+<form method="GET" action="{{ route(auth()->user()->isAdmin() ? 'dashboard.admin.attendance.index' : 'dashboard.teacher.attendance') }}" class="bg-white rounded-2xl border border-gray-100 p-4 mb-5 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3">
     <select name="section_id" required class="rounded-xl border-gray-200 text-sm">
         <option value="">اختر الشعبة</option>
         @foreach($sections as $section)

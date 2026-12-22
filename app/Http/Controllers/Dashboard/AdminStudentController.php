@@ -23,7 +23,7 @@ class AdminStudentController extends Controller
         $search = trim((string) $request->query('search'));
 
         $students = User::query()
-            ->where('role', 'student')
+            ->whereHas('roles', fn (Builder $roles) => $roles->where('roles.name', 'Student')->where('roles.guard_name', 'web'))
             ->with(['activeEnrollment.section.grade'])
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
@@ -52,6 +52,10 @@ class AdminStudentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $newGuardianInput = $request->input('new_guardian', []);
+        $hasNewGuardian = is_array($newGuardianInput)
+            && collect($newGuardianInput)->contains(fn (mixed $value): bool => filled($value));
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -62,9 +66,17 @@ class AdminStudentController extends Controller
             'guardian_ids' => ['sometimes', 'array'],
             'guardian_ids.*' => [
                 'integer',
-                Rule::exists('users', 'id')->where('role', 'guardian')->where('status', 'active'),
+                'distinct',
+                Rule::exists('users', 'id')->where('status', 'active'),
             ],
+            'new_guardian' => ['sometimes', 'array:name,email,phone,password,password_confirmation'],
+            'new_guardian.name' => [Rule::requiredIf($hasNewGuardian), 'nullable', 'string', 'max:255'],
+            'new_guardian.email' => [Rule::requiredIf($hasNewGuardian), 'nullable', 'email', 'max:255', 'unique:users,email'],
+            'new_guardian.phone' => ['nullable', 'string', 'max:30'],
+            'new_guardian.password' => [Rule::requiredIf($hasNewGuardian), 'nullable', 'string', 'min:8', 'confirmed'],
+            'new_guardian.password_confirmation' => [Rule::requiredIf($hasNewGuardian), 'nullable', 'string'],
         ]);
+        $this->ensureActiveGuardians($validated['guardian_ids'] ?? []);
 
         DB::transaction(function () use ($validated): void {
             $section = AcademicSection::query()
@@ -84,6 +96,27 @@ class AdminStudentController extends Controller
             ]);
             $student->assignRole('Student');
 
+            $guardianIds = $validated['guardian_ids'] ?? [];
+
+            if (filled($validated['new_guardian']['name'] ?? null)) {
+                $guardian = User::create([
+                    'name' => $validated['new_guardian']['name'],
+                    'email' => $validated['new_guardian']['email'],
+                    'phone' => $validated['new_guardian']['phone'] ?? null,
+                    'role' => 'guardian',
+                    'status' => 'active',
+                    'password' => $validated['new_guardian']['password'],
+                ]);
+                $guardian->assignRole('Guardian');
+                $guardianIds[] = $guardian->id;
+
+                AuditLog::log('guardian_created', $guardian, null, [
+                    'name' => $guardian->name,
+                    'email' => $guardian->email,
+                    'phone' => $guardian->phone,
+                ]);
+            }
+
             $enrollment = $student->studentEnrollments()->create([
                 'academic_section_id' => $section->id,
                 'academic_year' => $section->academic_year,
@@ -91,7 +124,7 @@ class AdminStudentController extends Controller
                 'status' => 'active',
             ]);
             $this->syncSectionEnrollmentCount($section);
-            $student->guardians()->sync($validated['guardian_ids'] ?? []);
+            $student->guardians()->sync($guardianIds);
 
             AuditLog::log('student_enrolled', $enrollment, null, [
                 'student_id' => $student->id,
@@ -134,9 +167,11 @@ class AdminStudentController extends Controller
             'guardian_ids' => ['sometimes', 'array'],
             'guardian_ids.*' => [
                 'integer',
-                Rule::exists('users', 'id')->where('role', 'guardian')->where('status', 'active'),
+                'distinct',
+                Rule::exists('users', 'id')->where('status', 'active'),
             ],
         ]);
+        $this->ensureActiveGuardians($validated['guardian_ids'] ?? []);
 
         DB::transaction(function () use ($student, $validated): void {
             $enrollment = $student->studentEnrollments()
@@ -251,7 +286,7 @@ class AdminStudentController extends Controller
     private function guardians(): Collection
     {
         return User::query()
-            ->where('role', 'guardian')
+            ->whereHas('roles', fn (Builder $roles) => $roles->where('roles.name', 'Guardian')->where('roles.guard_name', 'web'))
             ->where('status', 'active')
             ->orderBy('name')
             ->get(['id', 'name', 'email']);
@@ -284,6 +319,28 @@ class AdminStudentController extends Controller
 
     private function ensureStudent(User $student): void
     {
-        abort_unless($student->role === 'student', 404);
+        abort_unless($student->isStudent(), 404);
+    }
+
+    /**
+     * @param  list<int>  $guardianIds
+     */
+    private function ensureActiveGuardians(array $guardianIds): void
+    {
+        if ($guardianIds === []) {
+            return;
+        }
+
+        $matchingGuardians = User::query()
+            ->whereIn('id', $guardianIds)
+            ->where('status', 'active')
+            ->whereHas('roles', fn (Builder $roles) => $roles->where('roles.name', 'Guardian')->where('roles.guard_name', 'web'))
+            ->count();
+
+        if ($matchingGuardians !== count($guardianIds)) {
+            throw ValidationException::withMessages([
+                'guardian_ids' => 'يجب اختيار حسابات أولياء أمور نشطة فقط.',
+            ]);
+        }
     }
 }

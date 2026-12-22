@@ -23,6 +23,7 @@
             @if(auth()->user()->isTeacher())
                 <form method="POST" action="{{ route('dashboard.teacher.timetable.change-requests.store', $timetable) }}" class="mt-4 flex flex-col sm:flex-row gap-2 border-t border-gray-100 pt-4">
                     @csrf
+                    @method('PUT')
                     <textarea name="proposed_change" required maxlength="2000" placeholder="اشرح التعديل المقترح" class="flex-1 rounded-xl border-gray-200 text-sm"></textarea>
                     <button class="rounded-xl border border-gray-200 px-4 py-2 text-sm">إرسال طلب تعديل</button>
                 </form>

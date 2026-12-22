@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicGrade;
 use App\Models\AcademicSection;
+use App\Models\Admin;
 use App\Models\AnnouncementBroadcast;
 use App\Models\AuditLog;
 use App\Models\NotificationPreference;
@@ -66,7 +67,7 @@ class AdminAnnouncementController extends Controller
             'body' => $validated['body'],
             'audience' => $validated['audience'],
             'audience_meta' => $audienceMeta,
-            'created_by' => $request->user()->id,
+            'created_by' => $request->user()->getSchoolActorId(),
             'expires_at' => $validated['expires_at'] ?? null,
         ]);
         AuditLog::log('announcement_created', $announcement);
@@ -96,6 +97,13 @@ class AdminAnnouncementController extends Controller
             $targets->chunkById(200, function ($users) use ($lockedAnnouncement): void {
                 foreach ($users as $user) {
                     $user->notify(new SchoolAnnouncementNotification($lockedAnnouncement));
+                }
+            });
+
+            $adminTargets = $this->adminAudienceQuery($lockedAnnouncement);
+            $adminTargets->chunkById(200, function ($admins) use ($lockedAnnouncement): void {
+                foreach ($admins as $admin) {
+                    $admin->notify(new SchoolAnnouncementNotification($lockedAnnouncement));
                 }
             });
 
@@ -159,7 +167,7 @@ class AdminAnnouncementController extends Controller
                 abort_unless(in_array($channel, self::CHANNELS, true), 422);
                 NotificationPreference::updateOrCreate(
                     [
-                        'user_id' => $request->user()->id,
+                        'user_id' => $request->user()->getSchoolActorId(),
                         'notification_type' => $type,
                         'channel' => $channel,
                     ],
@@ -184,7 +192,9 @@ class AdminAnnouncementController extends Controller
             });
 
         return match ($announcement->audience) {
-            'role_based' => $query->whereIn('role', $announcement->audience_meta['roles'] ?? []),
+            'role_based' => $query->whereHas('roles', fn (Builder $roles) => $roles
+                ->where('roles.guard_name', 'web')
+                ->whereIn('roles.name', collect($announcement->audience_meta['roles'] ?? [])->map(static fn (string $role): string => ucfirst($role)))),
             'grade_based' => $query->where(function (Builder $users) use ($announcement): void {
                 $gradeId = $announcement->audience_meta['academic_grade_id'];
                 $users->whereHas('studentEnrollments.section', fn (Builder $sections) => $sections->where('academic_grade_id', $gradeId))
@@ -197,5 +207,29 @@ class AdminAnnouncementController extends Controller
             }),
             default => $query,
         };
+    }
+
+    private function adminAudienceQuery(AnnouncementBroadcast $announcement): Builder
+    {
+        $query = Admin::query()
+            ->where('status', 'active')
+            ->whereDoesntHave('notificationPreferences', function (Builder $preferences): void {
+                $preferences->where('notification_type', 'announcement')
+                    ->where('channel', 'database')
+                    ->where('is_enabled', false);
+            });
+
+        if ($announcement->audience === 'all') {
+            return $query;
+        }
+
+        if ($announcement->audience !== 'role_based'
+            || ! in_array('admin', $announcement->audience_meta['roles'] ?? [], true)) {
+            return $query->whereKey([]);
+        }
+
+        return $query->whereHas('roles', fn (Builder $roles) => $roles
+            ->where('roles.name', 'Admin')
+            ->where('roles.guard_name', 'admin'));
     }
 }

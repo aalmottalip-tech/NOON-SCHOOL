@@ -5,8 +5,12 @@
 @section('content')
 <div class="text-center mb-8">
     <div class="w-16 h-16 bg-gradient-to-br from-noon-500 to-noon-700 rounded-2xl flex items-center justify-center text-3xl font-bold text-white mx-auto mb-4 shadow-lg">ن</div>
-    <h1 class="text-2xl font-bold text-gray-900">مدرسة نون الأهلية</h1>
-    <p class="text-gray-500 mt-1">نظام الإدارة المدرسي</p>
+    <h1 class="text-2xl font-bold text-gray-900">
+        {{ $loginRoleLabel ? 'دخول ' . $loginRoleLabel : 'مدرسة نون الأهلية' }}
+    </h1>
+    <p class="text-gray-500 mt-1">
+        {{ $loginRoleLabel ? 'نظام الإدارة المدرسي' : 'بوابة الدخول إلى نظام الإدارة المدرسي' }}
+    </p>
 </div>
 
 <!-- Session Status -->
@@ -16,21 +20,8 @@
     </div>
 @endif
 
-<!-- Role Tabs -->
-<div class="flex rounded-xl bg-gray-100 p-1 mb-6 gap-1">
-    @foreach(['admin' => 'مدير', 'teacher' => 'مدرس', 'student' => 'طالب', 'guardian' => 'ولي أمر'] as $roleKey => $roleLabel)
-        <button type="button"
-            onclick="setRole('{{ $roleKey }}')"
-            id="tab-{{ $roleKey }}"
-            class="flex-1 py-1.5 px-2 rounded-lg text-sm font-medium transition-all duration-200 role-tab {{ $loop->first ? 'bg-white text-noon-700 shadow' : 'text-gray-500 hover:text-gray-700' }}">
-            {{ $roleLabel }}
-        </button>
-    @endforeach
-</div>
-
-<form method="POST" action="{{ route('login.store') }}" class="space-y-4">
+<form method="POST" action="{{ $loginRole ? route('login.role.store', ['role' => $loginRole]) : route('login.store') }}" class="space-y-4">
     @csrf
-    <input type="hidden" name="role_hint" id="role_hint" value="admin">
 
     <!-- Email -->
     <div>
@@ -62,7 +53,7 @@
     <!-- Remember me -->
     <div class="flex items-center justify-between">
         <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="remember" class="rounded border-gray-300 text-noon-600 focus:ring-noon-500">
+            <input type="checkbox" name="remember" value="1" class="rounded border-gray-300 text-noon-600 focus:ring-noon-500">
             <span class="text-sm text-gray-600">تذكرني</span>
         </label>
         <a href="{{ route('password.request') }}" class="text-sm text-noon-600 hover:text-noon-800 transition-colors">
@@ -86,20 +77,9 @@
 </form>
 
 <script>
-    function setRole(role) {
-        document.getElementById('role_hint').value = role;
-        document.querySelectorAll('.role-tab').forEach(btn => {
-            btn.classList.remove('bg-white', 'text-noon-700', 'shadow');
-            btn.classList.add('text-gray-500');
-        });
-        const active = document.getElementById('tab-' + role);
-        active.classList.add('bg-white', 'text-noon-700', 'shadow');
-        active.classList.remove('text-gray-500');
-    }
     function togglePassword() {
         const pwd = document.getElementById('password');
         pwd.type = pwd.type === 'password' ? 'text' : 'password';
     }
 </script>
 @endsection
-

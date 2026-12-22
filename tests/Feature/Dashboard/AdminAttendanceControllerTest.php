@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\AcademicSection;
+use App\Models\Admin;
 use App\Models\StudentAttendance;
 use App\Models\StudentEnrollment;
 use App\Models\User;
@@ -18,7 +20,7 @@ class AdminAttendanceControllerTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
     }
@@ -55,5 +57,27 @@ class AdminAttendanceControllerTest extends TestCase
         $attendance = StudentAttendance::where('student_enrollment_id', $enrollment->id)->whereDate('date', $date)->firstOrFail();
         $this->assertSame($date, $attendance->date->toDateString());
         $this->assertSame(1, StudentAttendance::where('student_enrollment_id', $enrollment->id)->whereDate('date', $date)->count());
+    }
+
+    public function test_teacher_sees_assigned_sections_on_attendance_page(): void
+    {
+        $teacher = User::where('email', 'teacher.math@noon.test')->firstOrFail();
+        $teacher->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $section = AcademicSection::whereHas(
+            'subjects',
+            fn ($query) => $query->where('academic_section_subject.hr_employee_id', $teacher->employeeProfile->id)
+        )->firstOrFail();
+
+        $response = $this->actingAs($teacher)->get(route('dashboard.teacher.attendance'));
+
+        $response->assertOk()
+            ->assertSee('action="'.route('dashboard.teacher.attendance').'"', false)
+            ->assertSee('الصف الأول الثانوي — الشعبة (أ)')
+            ->assertDontSee('الصف الأول الثانوي — الشعبة (ب)')
+            ->assertDontSee('الصف الثاني الثانوي — الشعبة (أ)');
+
+        $this->get(route('dashboard.teacher.attendance', ['section_id' => $section->id]))
+            ->assertOk()
+            ->assertSee('يوسف عبدالله الشمري');
     }
 }

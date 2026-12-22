@@ -27,12 +27,41 @@ class AdminExamController extends Controller
     {
         $user = $request->user();
         $examQuery = AcademicExam::query();
+        $teacher = null;
+
         if ($user->isTeacher()) {
-            $employeeId = $user->employeeProfile?->id;
-            abort_unless($employeeId, 403);
-            $examQuery->where('hr_employee_id', $employeeId);
+            $teacher = $user->employeeProfile;
+            abort_unless($teacher, 403);
+            $examQuery->where('hr_employee_id', $teacher->id);
         } elseif (! $user->isAdmin()) {
             abort(403);
+        }
+
+        $sectionsQuery = AcademicSection::query()
+            ->where('is_active', true)
+            ->with('grade');
+        $subjectsQuery = AcademicSubject::query()
+            ->with('grade')
+            ->orderBy('name');
+
+        if ($teacher) {
+            $sectionsQuery->whereHas(
+                'subjects',
+                fn (Builder $query) => $query->where('academic_section_subject.hr_employee_id', $teacher->id)
+            );
+            $subjectsQuery->whereHas(
+                'sections',
+                fn (Builder $query) => $query->where('academic_section_subject.hr_employee_id', $teacher->id)
+            );
+        }
+
+        $sections = $sectionsQuery->get();
+        $gradesQuery = AcademicGrade::query()
+            ->where('is_active', true)
+            ->orderBy('level');
+
+        if ($teacher) {
+            $gradesQuery->whereIn('id', $sections->pluck('academic_grade_id'));
         }
 
         return view('dashboard.admin.exams.index', [
@@ -41,10 +70,13 @@ class AdminExamController extends Controller
                 ->with('section.enrollments.user')
                 ->latest('exam_date')
                 ->paginate(10),
-            'grades' => AcademicGrade::query()->where('is_active', true)->orderBy('level')->get(),
-            'sections' => AcademicSection::query()->where('is_active', true)->with('grade')->get(),
-            'subjects' => AcademicSubject::query()->with('grade')->orderBy('name')->get(),
-            'teachers' => HrEmployee::query()->where('status', 'active')->orderBy('first_name')->get(),
+            'grades' => $gradesQuery->get(),
+            'sections' => $sections,
+            'subjects' => $subjectsQuery->get(),
+            'teachers' => $teacher
+                ? collect([$teacher])
+                : HrEmployee::query()->where('status', 'active')->orderBy('first_name')->get(),
+            'teacherEmployeeId' => $teacher?->id,
             'gradeScales' => $user->isAdmin()
                 ? AcademicGradeScale::query()->with('grade')->orderByDesc('min_score')->get()
                 : collect(),
@@ -115,11 +147,61 @@ class AdminExamController extends Controller
 
         $exam = AcademicExam::create($validated + [
             'status' => 'draft',
-            'created_by' => $request->user()->id,
+            'created_by' => $request->user()->getSchoolActorId(),
         ]);
         AuditLog::log('academic_exam_created', $exam, null, $exam->only(['title', 'academic_section_id', 'academic_subject_id', 'exam_date']));
 
         return back()->with('success', 'تم إنشاء الاختبار كمسودة.');
+    }
+
+    public function update(Request $request, AcademicExam $exam): RedirectResponse
+    {
+        abort_unless($exam->status === 'draft', 404);
+        $this->authorizeExamManagement($request, $exam);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'exam_type' => ['required', Rule::in(['monthly', 'midterm', 'final', 'quiz', 'assignment'])],
+            'max_score' => ['required', 'numeric', 'gt:0', 'max:10000'],
+            'exam_date' => ['required', 'date'],
+            'duration_minutes' => ['required', 'integer', 'min:1', 'max:600'],
+        ]);
+
+        if ($exam->questions()->sum('score') > (float) $validated['max_score']) {
+            return back()->withErrors([
+                'max_score' => 'لا يمكن أن تقل الدرجة النهائية عن مجموع درجات الأسئلة.',
+            ])->withInput();
+        }
+
+        if ($exam->results()->where('score_obtained', '>', $validated['max_score'])->exists()) {
+            return back()->withErrors([
+                'max_score' => 'لا يمكن أن تقل الدرجة النهائية عن درجة طالب مسجلة.',
+            ])->withInput();
+        }
+
+        $exam->update($validated);
+        AuditLog::log('academic_exam_updated', $exam, null, $exam->only([
+            'title', 'exam_type', 'max_score', 'exam_date', 'duration_minutes',
+        ]));
+
+        return back()->with('success', 'تم تحديث الاختبار.');
+    }
+
+    public function destroy(Request $request, AcademicExam $exam): RedirectResponse
+    {
+        abort_unless($exam->status === 'draft', 404);
+        $this->authorizeExamManagement($request, $exam);
+
+        if ($exam->results()->exists()) {
+            return back()->withErrors([
+                'exam' => 'لا يمكن حذف مسودة رُصدت لها درجات.',
+            ]);
+        }
+
+        AuditLog::log('academic_exam_deleted', $exam, null, $exam->only(['title', 'hr_employee_id']));
+        $exam->delete();
+
+        return back()->with('success', 'تم حذف الاختبار المسودة.');
     }
 
     public function storeQuestion(Request $request, AcademicExam $exam): RedirectResponse
@@ -207,7 +289,7 @@ class AdminExamController extends Controller
                         'score_obtained' => $record['score_obtained'],
                         'grade_letter' => $gradeScale?->grade_letter,
                         'remarks' => $record['remarks'] ?? null,
-                        'graded_by' => $request->user()->id,
+                        'graded_by' => $request->user()->getSchoolActorId(),
                         'graded_at' => now(),
                         'is_published' => $exam->status === 'published',
                     ]

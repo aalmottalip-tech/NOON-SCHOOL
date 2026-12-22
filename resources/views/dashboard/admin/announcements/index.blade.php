@@ -4,6 +4,7 @@
 @section('page-title', 'التعاميم والإعلانات')
 
 @section('content')
+@can('announcements.publish')
 <section class="bg-white rounded-2xl border border-gray-100 p-5 mb-5">
     <h3 class="font-bold text-gray-800 mb-4">إنشاء تعميم</h3>
     <form method="POST" action="{{ route('dashboard.admin.announcements.store') }}" class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -24,6 +25,7 @@
         <button class="self-end rounded-xl bg-noon-700 px-5 py-2.5 text-sm text-white">حفظ كمسودة</button>
     </form>
 </section>
+@endcan
 
 <section class="space-y-3">
     @forelse($announcements as $announcement)
@@ -34,7 +36,7 @@
                     <p class="mt-2 whitespace-pre-line text-sm text-gray-600">{{ $announcement->body }}</p>
                     <p class="mt-2 text-xs text-gray-500">الجمهور: {{ ['all' => 'الجميع', 'role_based' => 'حسب الدور', 'grade_based' => 'حسب الصف', 'section_based' => 'حسب الشعبة'][$announcement->audience] }} · {{ $announcement->created_at->format('Y/m/d H:i') }} {{ $announcement->expires_at ? '· ينتهي '.$announcement->expires_at->format('Y/m/d H:i') : '' }}</p>
                 </div>
-                @if(!$announcement->published_at)
+                @if(!$announcement->published_at && auth()->user()->can('announcements.publish'))
                     <form method="POST" action="{{ route('dashboard.admin.announcements.publish', $announcement) }}">@csrf @method('PUT')<button class="rounded-xl bg-green-700 px-4 py-2 text-xs text-white">نشر وإرسال الإشعار</button></form>
                 @endif
             </div>

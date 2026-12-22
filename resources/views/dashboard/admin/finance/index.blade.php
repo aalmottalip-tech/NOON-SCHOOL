@@ -4,7 +4,8 @@
 @section('page-title', 'الفواتير وسندات القبض')
 
 @section('content')
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+@can('finance.reports.view')
+<div class="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2">
     <div class="rounded-2xl bg-green-600 p-5 text-white">
         <div class="text-sm opacity-80">إجمالي المبالغ المحصلة</div>
         <div class="mt-1 text-2xl font-bold">{{ number_format((float) $totalCollected, 2) }} ر.س</div>
@@ -14,7 +15,9 @@
         <div class="mt-1 text-2xl font-bold">{{ number_format((float) $totalDue, 2) }} ر.س</div>
     </div>
 </div>
+@endcan
 
+@can('finance.invoices.manage')
 <section class="bg-white rounded-2xl border border-gray-100 p-5 mb-5">
     <h3 class="font-bold text-gray-800 mb-4">إصدار فاتورة دراسية</h3>
     <form method="POST" action="{{ route('dashboard.admin.finance.invoices.store') }}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -46,6 +49,7 @@
         <button class="rounded-xl bg-noon-700 px-4 py-2 text-sm text-white">إصدار الفاتورة</button>
     </form>
 </section>
+@endcan
 
 <section class="space-y-4">
     @forelse($invoices as $invoice)
@@ -68,6 +72,7 @@
                 </div>
             </div>
 
+            @can('finance.payments.manage')
             @if($invoice->remaining_balance > 0)
                 <form method="POST" action="{{ route('dashboard.admin.finance.payments.store', $invoice) }}" class="mt-4 grid grid-cols-1 md:grid-cols-5 gap-2 border-t border-gray-100 pt-4">
                     @csrf
@@ -83,6 +88,7 @@
                     <button class="rounded-lg bg-green-700 px-3 py-2 text-sm text-white">تسجيل سند قبض</button>
                 </form>
             @endif
+            @endcan
 
             @if($invoice->payments->isNotEmpty())
                 <div class="mt-3 flex flex-wrap gap-2">

@@ -7,7 +7,10 @@ use App\Models\DocumentCategory;
 use App\Models\StudentDocument;
 use App\Models\StudentEnrollment;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class DocumentSeeder extends Seeder
 {
@@ -17,6 +20,7 @@ class DocumentSeeder extends Seeder
     public function run(): void
     {
         $admin = User::where('email', 'admin@noon.test')->first();
+        $documents = [];
 
         // 1. Categories
         $catPolicies = DocumentCategory::firstOrCreate(
@@ -61,6 +65,7 @@ class DocumentSeeder extends Seeder
                 'is_archived' => false,
             ]
         );
+        $documents[] = $policyDoc;
 
         $curriculumDoc = AcademicDocument::firstOrCreate(
             ['title' => 'الخطة التدريسية لمقرر الرياضيات 1'],
@@ -76,6 +81,7 @@ class DocumentSeeder extends Seeder
                 'is_archived' => false,
             ]
         );
+        $documents[] = $curriculumDoc;
 
         // Student Verified Document
         $yousef = User::where('email', 'student.yousef@noon.test')->first();
@@ -98,6 +104,7 @@ class DocumentSeeder extends Seeder
                     'is_archived' => false,
                 ]
             );
+            $documents[] = $studentDocFile;
 
             StudentDocument::firstOrCreate(
                 [
@@ -110,6 +117,21 @@ class DocumentSeeder extends Seeder
                     'verified_by' => $admin?->id,
                 ]
             );
+        }
+
+        $disk = Storage::disk('local');
+        $samplePdf = Pdf::loadHTML(
+            '<html><body><h1>Sample document</h1><p>This file is generated for local development.</p></body></html>'
+        )->output();
+
+        foreach ($documents as $document) {
+            if ($disk->exists($document->file_path)) {
+                continue;
+            }
+
+            if (! $disk->put($document->file_path, $samplePdf)) {
+                throw new RuntimeException("Unable to create seeded document file [{$document->file_path}].");
+            }
         }
     }
 }

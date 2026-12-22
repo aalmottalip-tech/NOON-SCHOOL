@@ -81,7 +81,7 @@
 
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
         <h3 class="font-bold text-gray-800 mb-2">أولياء الأمور</h3>
-        <p class="text-xs text-gray-500 mb-4">يمكن اختيار أكثر من ولي أمر. استخدم Ctrl أو Command للتحديد المتعدد.</p>
+        <p class="text-xs text-gray-500 mb-4">يمكن اختيار أكثر من ولي أمر مسجل مسبقاً، أو إنشاء حساب جديد من النموذج أدناه.</p>
         <select name="guardian_ids[]" multiple size="5" class="w-full rounded-xl border-gray-200 text-sm focus:border-noon-500 focus:ring-noon-500">
             @foreach($guardians as $guardian)
                 <option value="{{ $guardian->id }}" @selected(in_array($guardian->id, old('guardian_ids', $selectedGuardianIds)))>
@@ -92,6 +92,40 @@
         @error('guardian_ids') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
         @error('guardian_ids.*') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
     </div>
+
+    @if(!$editing)
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
+            <h3 class="font-bold text-gray-800 mb-2">إنشاء حساب ولي أمر جديد</h3>
+            <p class="text-xs text-gray-500 mb-5">هذا القسم اختياري. عند تعبئته يُنشأ حساب نشط ويُربط بالطالب تلقائياً.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <label class="block">
+                    <span class="text-sm font-medium text-gray-700">اسم ولي الأمر</span>
+                    <input name="new_guardian[name]" value="{{ old('new_guardian.name') }}" maxlength="255" class="mt-1.5 w-full rounded-xl border-gray-200 text-sm focus:border-noon-500 focus:ring-noon-500">
+                    @error('new_guardian.name') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="text-sm font-medium text-gray-700">البريد الإلكتروني</span>
+                    <input type="email" name="new_guardian[email]" value="{{ old('new_guardian.email') }}" maxlength="255" dir="ltr" class="mt-1.5 w-full rounded-xl border-gray-200 text-sm focus:border-noon-500 focus:ring-noon-500">
+                    @error('new_guardian.email') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="text-sm font-medium text-gray-700">رقم الجوال</span>
+                    <input type="tel" name="new_guardian[phone]" value="{{ old('new_guardian.phone') }}" maxlength="30" dir="ltr" class="mt-1.5 w-full rounded-xl border-gray-200 text-sm focus:border-noon-500 focus:ring-noon-500">
+                    @error('new_guardian.phone') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="text-sm font-medium text-gray-700">كلمة المرور</span>
+                    <input type="password" name="new_guardian[password]" minlength="8" autocomplete="new-password" class="mt-1.5 w-full rounded-xl border-gray-200 text-sm focus:border-noon-500 focus:ring-noon-500">
+                    @error('new_guardian.password') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                </label>
+                <label class="block">
+                    <span class="text-sm font-medium text-gray-700">تأكيد كلمة المرور</span>
+                    <input type="password" name="new_guardian[password_confirmation]" minlength="8" autocomplete="new-password" class="mt-1.5 w-full rounded-xl border-gray-200 text-sm focus:border-noon-500 focus:ring-noon-500">
+                    @error('new_guardian.password_confirmation') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
+                </label>
+            </div>
+        </div>
+    @endif
 
     <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
         <a href="{{ route('dashboard.admin.students.index') }}" class="text-center rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm text-gray-700 hover:bg-gray-50">إلغاء</a>

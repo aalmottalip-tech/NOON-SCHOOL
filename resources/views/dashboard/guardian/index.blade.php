@@ -14,6 +14,7 @@
 </div>
 
 {{-- Children Cards --}}
+<div id="children">
 @forelse($stats['children'] as $child)
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-4">
         <div class="flex items-center gap-4">
@@ -49,6 +50,7 @@
         <p class="text-gray-500 text-sm">لم يُربط أي طالب بحسابك بعد. يرجى مراجعة الإدارة.</p>
     </div>
 @endforelse
+</div>
 
 @foreach($stats['children'] as $child)
     @if($child->activeEnrollment)
@@ -81,6 +83,7 @@
 @endif
 
 {{-- Fees Summary --}}
+<div id="fees">
 @if($stats['unpaid_invoices']->count())
     <div class="bg-red-50 border border-red-200 rounded-2xl p-5">
         <h3 class="font-bold text-red-800 mb-3">
@@ -121,6 +124,7 @@
         <p class="text-green-700 font-medium text-sm">جميع الرسوم محدّثة - شكراً لك!</p>
     </div>
 @endif
+</div>
 
 {{-- Quick Links --}}
 <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-4">

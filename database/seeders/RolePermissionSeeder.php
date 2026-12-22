@@ -2,10 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Models\Permission;
+use App\Models\Role;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionSeeder extends Seeder
 {
@@ -14,14 +13,10 @@ class RolePermissionSeeder extends Seeder
      */
     public function run(): void
     {
-        // Reset cached roles and permissions
-        app()[PermissionRegistrar::class]->forgetCachedPermissions();
-
         // Core permissions
         $permissions = [
             // Academic Structure
             'academic.view',
-            'academic.manage',
             'grades.manage',
             'sections.manage',
             'subjects.manage',
@@ -58,6 +53,7 @@ class RolePermissionSeeder extends Seeder
 
             // Promotion & Transfer
             'promotion.manage',
+            'promotion.request',
 
             // Documents
             'documents.view',
@@ -67,52 +63,81 @@ class RolePermissionSeeder extends Seeder
             // Announcements & Notifications
             'announcements.view',
             'announcements.publish',
+            'security.view',
+            'security.users.manage',
+            'security.permissions.manage',
             'audit.view',
         ];
 
-        foreach ($permissions as $permission) {
-            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
-        }
+        $webPermissionRecords = collect($permissions)
+            ->map(static fn (string $permission): Permission => Permission::firstOrCreate([
+                'name' => $permission,
+                'guard_name' => 'web',
+            ]));
+        $adminPermissionRecords = collect($permissions)
+            ->map(static fn (string $permission): Permission => Permission::firstOrCreate([
+                'name' => $permission,
+                'guard_name' => 'admin',
+            ]));
 
         // Roles
-        $adminRole = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+        $adminRole = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'admin']);
         $teacherRole = Role::firstOrCreate(['name' => 'Teacher', 'guard_name' => 'web']);
         $studentRole = Role::firstOrCreate(['name' => 'Student', 'guard_name' => 'web']);
         $guardianRole = Role::firstOrCreate(['name' => 'Guardian', 'guard_name' => 'web']);
 
-        // Admin gets all permissions
-        $adminRole->syncPermissions(Permission::all());
+        $adminPermissionIds = $adminRole->wasRecentlyCreated
+            ? $adminPermissionRecords->pluck('id')->all()
+            : $adminPermissionRecords->filter(static fn (Permission $permission): bool => $permission->wasRecentlyCreated)
+                ->pluck('id')
+                ->all();
+        $adminRole->permissions()->syncWithoutDetaching(array_fill_keys($adminPermissionIds, ['type' => 'allow']));
 
-        // Teacher permissions
-        $teacherRole->syncPermissions([
-            'academic.view',
-            'attendance.students.record',
-            'attendance.students.view',
-            'timetable.view',
-            'timetable.propose_change',
-            'exams.view',
-            'exams.manage',
-            'exams.grade',
-            'documents.view',
-            'documents.upload',
-            'announcements.view',
-        ]);
+        if ($teacherRole->wasRecentlyCreated) {
+            $teacherRole->syncPermissions([
+                'academic.view',
+                'attendance.students.record',
+                'attendance.students.view',
+                'timetable.view',
+                'timetable.propose_change',
+                'exams.view',
+                'exams.manage',
+                'exams.grade',
+                'documents.view',
+                'documents.upload',
+                'announcements.view',
+            ]);
+        }
 
-        // Student permissions
-        $studentRole->syncPermissions([
-            'timetable.view',
-            'exams.view',
-            'documents.view',
-            'announcements.view',
-        ]);
+        if ($studentRole->wasRecentlyCreated) {
+            $studentRole->syncPermissions([
+                'timetable.view',
+                'exams.view',
+                'documents.view',
+                'announcements.view',
+                'promotion.request',
+            ]);
+        }
 
-        // Guardian permissions
-        $guardianRole->syncPermissions([
-            'timetable.view',
-            'exams.view',
-            'finance.invoices.view',
-            'documents.view',
-            'announcements.view',
-        ]);
+        $studentTransferPermission = $webPermissionRecords->firstWhere('name', 'promotion.request');
+        if ($studentTransferPermission?->wasRecentlyCreated) {
+            $studentRole->permissions()->syncWithoutDetaching([
+                $studentTransferPermission->id => ['type' => 'allow'],
+            ]);
+            $guardianRole->permissions()->syncWithoutDetaching([
+                $studentTransferPermission->id => ['type' => 'allow'],
+            ]);
+        }
+
+        if ($guardianRole->wasRecentlyCreated) {
+            $guardianRole->syncPermissions([
+                'timetable.view',
+                'exams.view',
+                'finance.invoices.view',
+                'documents.view',
+                'announcements.view',
+                'promotion.request',
+            ]);
+        }
     }
 }

@@ -40,7 +40,7 @@ class AdminDocumentController extends Controller
             ->latest();
 
         if (! $user->isAdmin()) {
-            $roleVisibility = match ($user->role) {
+            $roleVisibility = match ($user->schoolRole()) {
                 'teacher' => 'teachers_only',
                 'student' => 'students_only',
                 'guardian' => 'guardians_only',
@@ -49,7 +49,7 @@ class AdminDocumentController extends Controller
 
             $documentsQuery->where('is_archived', false)
                 ->where(function (Builder $query) use ($user, $roleVisibility): void {
-                    $query->where('uploaded_by', $user->id)
+                    $query->where('uploaded_by', $user->getSchoolActorId())
                         ->orWhereIn('visibility', ['public', $roleVisibility])
                         ->orWhereHas('studentDocuments.enrollment', function (Builder $enrollments) use ($user): void {
                             $enrollments->where('user_id', $user->id);
@@ -140,7 +140,7 @@ class AdminDocumentController extends Controller
                     'file_type' => $uploadedFile->extension(),
                     'file_size' => $uploadedFile->getSize(),
                     'visibility' => $validated['visibility'],
-                    'uploaded_by' => $request->user()->id,
+                    'uploaded_by' => $request->user()->getSchoolActorId(),
                 ]);
 
                 if (! empty($validated['student_enrollment_id'])) {
@@ -203,7 +203,7 @@ class AdminDocumentController extends Controller
                 ['academic_document_id' => $document->id, 'user_id' => $validated['user_id']],
                 [
                     'can_download' => $validated['can_download'],
-                    'shared_by' => $request->user()->id,
+                    'shared_by' => $request->user()->getSchoolActorId(),
                     'shared_at' => now(),
                     'expires_at' => $validated['expires_at'] ?? null,
                 ]
@@ -224,7 +224,7 @@ class AdminDocumentController extends Controller
 
         $studentDocument->update([
             'is_verified' => $request->boolean('is_verified'),
-            'verified_by' => $request->boolean('is_verified') ? $request->user()->id : null,
+            'verified_by' => $request->boolean('is_verified') ? $request->user()->getSchoolActorId() : null,
         ]);
         AuditLog::log(
             $request->boolean('is_verified') ? 'student_document_verified' : 'student_document_verification_revoked',

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\Admin;
 use App\Models\HrDepartment;
 use App\Models\HrEmployee;
 use App\Models\User;
@@ -18,7 +19,7 @@ class AdminHrControllerTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
     }
@@ -115,7 +116,7 @@ class AdminHrControllerTest extends TestCase
             ->post(route('dashboard.admin.hr.departments.store'), [
                 'name' => 'قسم غير مصرح',
             ])
-            ->assertForbidden();
+            ->assertRedirect(route('login'));
 
         $this->assertDatabaseMissing('hr_departments', ['name' => 'قسم غير مصرح']);
     }

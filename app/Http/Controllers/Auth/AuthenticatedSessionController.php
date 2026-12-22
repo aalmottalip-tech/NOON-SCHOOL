@@ -4,24 +4,34 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Admin;
 use App\Models\AuditLog;
+use App\Models\SchoolUser;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
+    private const ROLE_LABELS = [
+        'teacher' => 'مدرس',
+        'student' => 'طالب',
+        'guardian' => 'ولي أمر',
+    ];
+
     /**
-     * Display the login view with optional pre-selected role tab.
+     * Display the general or role-specific login view.
      */
-    public function create(Request $request, ?string $role = null): View
+    public function create(Request $request): View
     {
+        $role = $request->route('role');
+
         return view('auth.login', [
-            'selectedRole' => $role ?? $request->query('role', 'all'),
+            'loginRole' => $role,
+            'loginRoleLabel' => $role ? self::ROLE_LABELS[$role] : null,
         ]);
     }
 
@@ -30,13 +40,13 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $request->ensureIsNotRateLimited();
+        $expectedRole = $request->route('role');
 
-        $user = User::where('email', $request->input('email'))->first();
+        $admin = Admin::query()->where('email', $request->input('email'))->first();
+        $user = $admin ?? SchoolUser::query()->where('email', $request->input('email'))->first();
+        $guard = $admin ? 'admin' : 'web';
 
-        if (! $user || ! Hash::check($request->input('password'), $user->password)) {
-            $request->authenticate(); // triggers failure & rate limiter
-        }
+        $request->validateCredentials($user);
 
         if ($user->status !== 'active') {
             throw ValidationException::withMessages([
@@ -44,18 +54,27 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
+        if ($expectedRole !== null && ! $user->hasRole(ucfirst($expectedRole))) {
+            throw ValidationException::withMessages([
+                'email' => 'تعذر تسجيل الدخول باستخدام هذا الرابط. يرجى استخدام الرابط المخصص لحسابك.',
+            ]);
+        }
+
         // Check if 2FA challenge is required
         if ($user->two_factor_secret && $user->two_factor_confirmed_at) {
             $request->session()->put([
                 'login.id' => $user->getKey(),
+                'login.guard' => $guard,
                 'login.remember' => $request->boolean('remember'),
+                'login.expected_role' => $expectedRole,
             ]);
 
-            return redirect()->route('two-factor.challenge');
+            return redirect()->route('two-factor.login');
         }
 
         // Direct login
-        Auth::login($user, $request->boolean('remember'));
+        Auth::shouldUse($guard);
+        Auth::guard($guard)->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         // Audit Log entry
@@ -69,13 +88,14 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $user = Auth::user();
+        $user = $request->user();
+        $guard = $user instanceof Admin ? 'admin' : 'web';
 
         if ($user) {
             AuditLog::log('user_logout', $user);
         }
 
-        Auth::guard('web')->logout();
+        Auth::guard($guard)->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -104,6 +124,10 @@ class AuthenticatedSessionController extends Controller
             return redirect()->intended(route('dashboard.guardian'));
         }
 
-        return redirect()->intended(route('dashboard.admin'));
+        Auth::guard($user instanceof Admin ? 'admin' : 'web')->logout();
+
+        return redirect()->route('login')->withErrors([
+            'email' => 'هذا الحساب لا يملك دوراً مدرسياً صالحاً للدخول.',
+        ]);
     }
 }

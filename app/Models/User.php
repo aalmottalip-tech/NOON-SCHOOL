@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasRoles;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,6 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Spatie\Permission\Traits\HasRoles;
 
 /**
  * Class User
@@ -39,6 +39,8 @@ use Spatie\Permission\Traits\HasRoles;
  * @property-read Collection<int, User> $children
  * @property-read Collection<int, NotificationPreference> $notificationPreferences
  * @property-read Collection<int, AuditLog> $auditLogs
+ * @property-read Collection<int, Role> $roles
+ * @property-read Collection<int, Permission> $permissions
  */
 class User extends Authenticatable
 {
@@ -165,7 +167,7 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        return $this->role === 'admin' || $this->hasRole('Admin');
+        return $this->hasRole('Admin');
     }
 
     /**
@@ -173,7 +175,7 @@ class User extends Authenticatable
      */
     public function isTeacher(): bool
     {
-        return $this->role === 'teacher' || $this->hasRole('Teacher');
+        return $this->hasRole('Teacher');
     }
 
     /**
@@ -181,7 +183,7 @@ class User extends Authenticatable
      */
     public function isStudent(): bool
     {
-        return $this->role === 'student' || $this->hasRole('Student');
+        return $this->hasRole('Student');
     }
 
     /**
@@ -189,6 +191,16 @@ class User extends Authenticatable
      */
     public function isGuardian(): bool
     {
-        return $this->role === 'guardian' || $this->hasRole('Guardian');
+        return $this->hasRole('Guardian');
+    }
+
+    public function schoolRole(): ?string
+    {
+        return match (true) {
+            $this->isTeacher() => 'teacher',
+            $this->isStudent() => 'student',
+            $this->isGuardian() => 'guardian',
+            default => null,
+        };
     }
 }

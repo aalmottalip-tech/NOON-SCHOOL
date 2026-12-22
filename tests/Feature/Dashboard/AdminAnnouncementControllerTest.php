@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\Admin;
 use App\Models\AnnouncementBroadcast;
 use App\Models\NotificationPreference;
 use App\Models\User;
@@ -18,7 +19,7 @@ class AdminAnnouncementControllerTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
     }

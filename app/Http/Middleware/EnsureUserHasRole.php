@@ -21,9 +21,8 @@ class EnsureUserHasRole
             return redirect()->route('login');
         }
 
-        // If user is Admin or has one of the allowed roles
         foreach ($roles as $role) {
-            if ($user->hasRole($role) || strtolower($user->role) === strtolower($role)) {
+            if ($user->hasRole($role)) {
                 return $next($request);
             }
         }

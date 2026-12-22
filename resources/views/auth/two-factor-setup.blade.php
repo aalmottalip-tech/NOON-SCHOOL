@@ -20,7 +20,7 @@
                     <h3 class="text-lg font-bold text-green-700 mb-2">التحقق الثنائي مفعّل</h3>
                     <p class="text-gray-500 text-sm mb-6">حسابك محمي. يمكنك إدارة رموز الاسترداد أو تعطيل التحقق الثنائي.</p>
 
-                    @if(in_array(auth()->user()->role, ['admin', 'teacher']))
+                    @if(auth()->user()->isAdmin() || auth()->user()->isTeacher())
                         <p class="text-xs text-red-500 bg-red-50 rounded-lg p-3 mb-4">
                             ⚠️ لا يمكن تعطيل التحقق الثنائي لحسابات المديرين والمدرسين لأسباب أمنية.
                         </p>

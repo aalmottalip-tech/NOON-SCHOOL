@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\AuditLog;
+use App\Models\SchoolUser;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +24,7 @@ class TwoFactorController extends Controller
     public function challenge(Request $request): View|RedirectResponse
     {
         if (! $request->session()->has('login.id')) {
-            return redirect()->route('login');
+            return $this->redirectToLogin($request);
         }
 
         return view('auth.two-factor-challenge');
@@ -36,12 +38,25 @@ class TwoFactorController extends Controller
         TwoFactorAuthenticationProvider $provider
     ): RedirectResponse {
         $userId = $request->session()->get('login.id');
+        $guard = $request->session()->get('login.guard', 'web');
 
         if (! $userId) {
-            return redirect()->route('login');
+            return $this->redirectToLogin($request);
         }
 
-        $user = User::findOrFail($userId);
+        $user = $guard === 'admin'
+            ? Admin::query()->findOrFail($userId)
+            : SchoolUser::query()->findOrFail($userId);
+        $expectedRole = $request->session()->get('login.expected_role');
+
+        if ($user->status !== 'active' || ($expectedRole !== null && ! $user->hasRole(ucfirst($expectedRole)))) {
+            $request->session()->forget(['login.id', 'login.guard', 'login.remember', 'login.expected_role']);
+
+            return $this->redirectToLogin($request, $expectedRole)->withErrors([
+                'email' => 'تعذر إكمال تسجيل الدخول باستخدام هذا الرابط. يرجى استخدام الرابط المخصص لحسابك.',
+            ]);
+        }
+
         $code = $request->input('code');
         $recoveryCode = $request->input('recovery_code');
 
@@ -77,13 +92,29 @@ class TwoFactorController extends Controller
         }
 
         // Complete login
-        Auth::login($user, $request->session()->get('login.remember', false));
-        $request->session()->forget(['login.id', 'login.remember']);
+        Auth::shouldUse($guard);
+        Auth::guard($guard)->login($user, $request->session()->get('login.remember', false));
+        $request->session()->forget(['login.id', 'login.guard', 'login.remember', 'login.expected_role']);
         $request->session()->regenerate();
 
         AuditLog::log('2fa_verified', $user);
 
         return app(AuthenticatedSessionController::class)->redirectBasedOnRole($user);
+    }
+
+    private function redirectToLogin(Request $request, ?string $role = null): RedirectResponse
+    {
+        $role ??= $request->session()->get('login.expected_role');
+
+        if ($role !== null) {
+            if ($role === 'admin') {
+                return redirect()->route('login');
+            }
+
+            return redirect()->route('login.role', ['role' => $role]);
+        }
+
+        return redirect()->route('login');
     }
 
     /**
@@ -105,11 +136,7 @@ class TwoFactorController extends Controller
             $secret = decrypt($user->two_factor_secret);
         }
 
-        $qrCodeSvg = $provider->qrCodeSvg(
-            config('app.name', 'Noon School'),
-            $user->email,
-            $secret
-        );
+        $qrCodeSvg = $user->twoFactorQrCodeSvg();
 
         $recoveryCodes = [];
         if ($user->two_factor_recovery_codes) {
@@ -118,7 +145,7 @@ class TwoFactorController extends Controller
 
         return view('auth.two-factor-setup', [
             'user' => $user,
-            'secret' => $secret,
+            'secretKey' => $secret,
             'qrCodeSvg' => $qrCodeSvg,
             'recoveryCodes' => $recoveryCodes,
             'isConfirmed' => (bool) $user->two_factor_confirmed_at,

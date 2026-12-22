@@ -2,9 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserSeeder extends Seeder
 {
@@ -16,15 +18,27 @@ class UserSeeder extends Seeder
         $defaultPassword = Hash::make('password');
 
         // 1. Admin
-        $admin = User::firstOrCreate(
+        $legacyAdmin = User::firstOrCreate(
             ['email' => 'admin@noon.test'],
             [
                 'name' => 'أحمد المنصور (المدير العام)',
                 'phone' => '0501112233',
-                'role' => 'admin',
+                'role' => 'legacy_admin',
+                'status' => 'inactive',
+                'password' => Hash::make(Str::random(64)),
+                'email_verified_at' => now(),
+            ]
+        );
+        $admin = Admin::firstOrCreate(
+            ['email' => 'admin@noon.test'],
+            [
+                'legacy_user_id' => $legacyAdmin->id,
+                'name' => $legacyAdmin->name,
+                'phone' => $legacyAdmin->phone,
                 'status' => 'active',
                 'password' => $defaultPassword,
                 'email_verified_at' => now(),
+                'super_admin' => true,
             ]
         );
         $admin->assignRole('Admin');

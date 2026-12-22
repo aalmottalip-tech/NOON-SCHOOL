@@ -96,7 +96,7 @@ class AdminTimetableController extends Controller
         $timetable = AcademicTimetable::create($validated + [
             'status' => 'draft',
             'is_default' => false,
-            'created_by' => $request->user()->id,
+            'created_by' => $request->user()->getSchoolActorId(),
         ]);
         AuditLog::log('academic_timetable_created', $timetable, null, $timetable->only(['name', 'academic_section_id', 'academic_year', 'semester']));
 
@@ -260,7 +260,7 @@ class AdminTimetableController extends Controller
 
         $changeRequest->update([
             ...$validated,
-            'reviewed_by' => $request->user()->id,
+            'reviewed_by' => $request->user()->getSchoolActorId(),
         ]);
         AuditLog::log('timetable_change_request_'.$validated['status'], $changeRequest, ['status' => 'pending'], $validated);
 

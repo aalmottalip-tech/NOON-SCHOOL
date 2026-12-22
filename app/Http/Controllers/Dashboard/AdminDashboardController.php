@@ -9,6 +9,7 @@ use App\Models\FeeInvoice;
 use App\Models\HrEmployee;
 use App\Models\StudentEnrollment;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\View\View;
 
 /**
@@ -24,9 +25,9 @@ class AdminDashboardController extends Controller
     public function index(): View
     {
         $stats = [
-            'total_students' => User::where('role', 'student')->count(),
-            'total_teachers' => User::where('role', 'teacher')->count(),
-            'total_guardians' => User::where('role', 'guardian')->count(),
+            'total_students' => User::whereHas('roles', fn (Builder $query) => $query->where('roles.name', 'Student')->where('roles.guard_name', 'web'))->count(),
+            'total_teachers' => User::whereHas('roles', fn (Builder $query) => $query->where('roles.name', 'Teacher')->where('roles.guard_name', 'web'))->count(),
+            'total_guardians' => User::whereHas('roles', fn (Builder $query) => $query->where('roles.name', 'Guardian')->where('roles.guard_name', 'web'))->count(),
             'total_employees' => HrEmployee::where('status', 'active')->count(),
             'total_grades' => AcademicGrade::where('is_active', true)->count(),
             'total_sections' => AcademicSection::where('is_active', true)->count(),

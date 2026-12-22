@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\AcademicGrade;
 use App\Models\AcademicSection;
 use App\Models\AcademicTimetable;
+use App\Models\Admin;
 use App\Models\FeeInvoice;
 use App\Models\HrEmployee;
 use App\Models\HrPayroll;
@@ -29,7 +30,7 @@ class DatabaseLayerTest extends TestCase
      */
     public function test_users_and_guardian_relationships(): void
     {
-        $admin = User::where('email', 'admin@noon.test')->first();
+        $admin = Admin::where('email', 'admin@noon.test')->first();
         $this->assertNotNull($admin);
         $this->assertTrue($admin->isAdmin());
 

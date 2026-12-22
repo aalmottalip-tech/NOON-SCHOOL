@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Models\Admin;
 use App\Models\FeeInvoice;
-use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,7 +17,7 @@ class AdminFinanceControllerTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
     }

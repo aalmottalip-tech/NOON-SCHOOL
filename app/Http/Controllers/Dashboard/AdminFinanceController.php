@@ -15,7 +15,7 @@ use Illuminate\View\View;
 
 class AdminFinanceController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('dashboard.admin.finance.index', [
             'invoices' => FeeInvoice::query()
@@ -27,10 +27,14 @@ class AdminFinanceController extends Controller
                 ->where('status', 'active')
                 ->latest()
                 ->get(),
-            'totalCollected' => FeeInvoice::sum('paid_amount'),
-            'totalDue' => FeeInvoice::whereIn('status', ['unpaid', 'partial'])
-                ->selectRaw('SUM(total_amount - paid_amount) as amount')
-                ->value('amount') ?? 0,
+            'totalCollected' => $request->user()->can('finance.reports.view')
+                ? FeeInvoice::sum('paid_amount')
+                : 0,
+            'totalDue' => $request->user()->can('finance.reports.view')
+                ? FeeInvoice::whereIn('status', ['unpaid', 'partial'])
+                    ->selectRaw('SUM(total_amount - paid_amount) as amount')
+                    ->value('amount') ?? 0
+                : 0,
         ]);
     }
 
@@ -59,7 +63,7 @@ class AdminFinanceController extends Controller
             ...$validated,
             'status' => 'unpaid',
             'paid_amount' => 0,
-            'created_by' => $request->user()->id,
+            'created_by' => $request->user()->getSchoolActorId(),
         ]);
 
         AuditLog::log('fee_invoice_created', $invoice, null, $invoice->only([
@@ -91,7 +95,7 @@ class AdminFinanceController extends Controller
 
             $payment = $lockedInvoice->payments()->create([
                 ...$validated,
-                'received_by' => $request->user()->id,
+                'received_by' => $request->user()->getSchoolActorId(),
             ]);
 
             $newPaidAmount = (float) $lockedInvoice->paid_amount + $amount;

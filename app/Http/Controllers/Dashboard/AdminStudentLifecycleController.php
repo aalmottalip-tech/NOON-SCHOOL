@@ -128,7 +128,7 @@ class AdminStudentLifecycleController extends Controller
             if ($validated['status'] === 'rejected') {
                 $lockedPromotion->update([
                     'status' => 'rejected',
-                    'approved_by' => $request->user()->id,
+                    'approved_by' => $request->user()->getSchoolActorId(),
                     'approved_at' => now(),
                 ]);
                 AuditLog::log('student_lifecycle_rejected', $lockedPromotion);
@@ -169,14 +169,14 @@ class AdminStudentLifecycleController extends Controller
                 StudentStatusHistory::create([
                     'student_enrollment_id' => $enrollment->id,
                     'status' => 'graduated',
-                    'changed_by' => $request->user()->id,
+                    'changed_by' => $request->user()->getSchoolActorId(),
                     'changed_at' => now(),
                     'notes' => 'إجراء '.$type.' إلى السنة '.$lockedPromotion->to_academic_year,
                 ]);
                 StudentStatusHistory::create([
                     'student_enrollment_id' => $newEnrollment->id,
                     'status' => 'active',
-                    'changed_by' => $request->user()->id,
+                    'changed_by' => $request->user()->getSchoolActorId(),
                     'changed_at' => now(),
                     'notes' => 'قيد جديد بعد إجراء '.$type,
                 ]);
@@ -194,7 +194,7 @@ class AdminStudentLifecycleController extends Controller
                 StudentStatusHistory::create([
                     'student_enrollment_id' => $enrollment->id,
                     'status' => 'transferred',
-                    'changed_by' => $request->user()->id,
+                    'changed_by' => $request->user()->getSchoolActorId(),
                     'changed_at' => now(),
                     'notes' => 'نقل داخلي إلى '.$target->name,
                 ]);
@@ -205,7 +205,7 @@ class AdminStudentLifecycleController extends Controller
                 StudentStatusHistory::create([
                     'student_enrollment_id' => $enrollment->id,
                     'status' => $newStatus,
-                    'changed_by' => $request->user()->id,
+                    'changed_by' => $request->user()->getSchoolActorId(),
                     'changed_at' => now(),
                     'notes' => $lockedPromotion->reason,
                 ]);
@@ -213,7 +213,7 @@ class AdminStudentLifecycleController extends Controller
 
             $lockedPromotion->update([
                 'status' => 'approved',
-                'approved_by' => $request->user()->id,
+                'approved_by' => $request->user()->getSchoolActorId(),
                 'approved_at' => now(),
             ]);
             AuditLog::log('student_lifecycle_approved', $lockedPromotion);
@@ -247,7 +247,7 @@ class AdminStudentLifecycleController extends Controller
                 StudentStatusHistory::create([
                     'student_enrollment_id' => $enrollment->id,
                     'status' => 'transferred',
-                    'changed_by' => $request->user()->id,
+                    'changed_by' => $request->user()->getSchoolActorId(),
                     'changed_at' => now(),
                     'notes' => $validated['review_notes'] ?? 'تم اعتماد طلب النقل الخارجي.',
                 ]);
@@ -255,7 +255,7 @@ class AdminStudentLifecycleController extends Controller
 
             $lockedTransfer->update([
                 ...$validated,
-                'reviewed_by' => $request->user()->id,
+                'reviewed_by' => $request->user()->getSchoolActorId(),
             ]);
             AuditLog::log('student_transfer_'.$validated['status'], $lockedTransfer);
         });

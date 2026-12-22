@@ -4,6 +4,7 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\AcademicGrade;
 use App\Models\AcademicSection;
+use App\Models\Admin;
 use App\Models\StudentEnrollment;
 use App\Models\StudentPromotion;
 use App\Models\StudentStatusHistory;
@@ -22,7 +23,7 @@ class AdminStudentLifecycleControllerTest extends TestCase
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
 
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
     }

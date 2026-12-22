@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,7 +15,7 @@ class DashboardModulePagesTest extends TestCase
     public function test_admin_can_render_management_module_pages(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $admin = User::where('email', 'admin@noon.test')->firstOrFail();
+        $admin = Admin::where('email', 'admin@noon.test')->firstOrFail();
         $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($admin);
 
@@ -30,6 +31,7 @@ class DashboardModulePagesTest extends TestCase
             'dashboard.admin.lifecycle.index',
             'dashboard.admin.announcements.index',
             'dashboard.admin.security.index',
+            'dashboard.admin.security.permissions',
             'dashboard.documents.index',
         ] as $routeName) {
             $this->assertSame(200, $this->get(route($routeName))->status(), "Failed to render {$routeName}");
@@ -49,6 +51,7 @@ class DashboardModulePagesTest extends TestCase
             'dashboard.teacher.exams',
             'dashboard.timetable.mine',
             'announcements.mine',
+            'notifications.preferences',
             'dashboard.documents.index',
         ] as $routeName) {
             $this->assertSame(200, $this->get(route($routeName))->status(), "Failed to render {$routeName}");
@@ -84,6 +87,8 @@ class DashboardModulePagesTest extends TestCase
 
         foreach ([
             'dashboard.guardian',
+            'dashboard.timetable.mine',
+            'dashboard.exams.mine',
             'dashboard.attendance.mine',
             'announcements.mine',
             'notifications.preferences',
@@ -91,5 +96,20 @@ class DashboardModulePagesTest extends TestCase
         ] as $routeName) {
             $this->assertSame(200, $this->get(route($routeName))->status(), "Failed to render {$routeName}");
         }
+    }
+
+    public function test_guardian_dashboard_quick_links_have_matching_sections(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $guardian = User::where('email', 'guardian.omar@noon.test')->firstOrFail();
+        $guardian->forceFill(['two_factor_confirmed_at' => now()])->save();
+
+        $response = $this->actingAs($guardian)->get(route('dashboard.guardian'));
+
+        $response->assertOk()
+            ->assertSee('href="#children"', false)
+            ->assertSee('id="children"', false)
+            ->assertSee('href="#fees"', false)
+            ->assertSee('id="fees"', false);
     }
 }
